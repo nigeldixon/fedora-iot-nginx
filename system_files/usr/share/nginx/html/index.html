@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fedora IoT nginx</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #06131f;
+      color: #e8f1f8;
+    }
+    main {
+      max-width: 42rem;
+      padding: 2.5rem;
+      border: 1px solid #1f4a6d;
+      border-radius: 0.75rem;
+      background: #0b2235;
+    }
+    h1 { margin-top: 0; font-size: 2rem; }
+    p { line-height: 1.6; color: #b8cddd; }
+    code { color: #7dd3fc; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>It works.</h1>
+    <p>This page is served by nginx on a Fedora IoT bootc image.</p>
+    <p>
+      Replace <code>/usr/share/nginx/html/index.html</code> in
+      <code>system_files/</code>, rebuild the image, and deploy it with
+      <code>bootc switch</code>.
+    </p>
+  </main>
+</body>
+</html>
