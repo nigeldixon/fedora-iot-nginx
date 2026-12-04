@@ -5,15 +5,19 @@ set -euo pipefail
 ### Install packages
 ## Fedora IoT is a minimal image, so everything the appliance needs is installed here.
 dnf5 -y --refresh install \
+    certbot \
     firewalld \
-    nginx
+    nginx \
+    python3-certbot-nginx
 
 ### Clean up package manager state
-## dnf writes metadata into /var and /run; those paths should only be populated at
+## dnf and certbot write into /var; those paths should only be populated at
 ## runtime, and leaving them behind makes `bootc container lint` complain.
-rm -rf /var/lib/dnf /var/lib/logrotate /run/dnf
+## Certbot recreates /var/lib/letsencrypt on demand at runtime.
+rm -rf /var/lib/dnf /var/lib/letsencrypt /var/lib/logrotate /run/dnf
 
 ### Enable services
+systemctl enable certbot-renew.timer
 systemctl enable firewalld.service
 systemctl enable nginx.service
 
@@ -33,9 +37,9 @@ OnCalendar=*-*-* 04:00:00
 RandomizedDelaySec=30min
 EOF
 
-### Open HTTP in the default firewall zone
+### Open HTTP and HTTPS in the default firewall zone
 ## firewall-offline-cmd is used because systemd is not running during the image build.
-firewall-offline-cmd --zone=public --add-service=http
+firewall-offline-cmd --zone=public --add-service=http --add-service=https
 
 ### Copy the contents of system_files/ of the git repo to /
 ## This runs after package installation so project files win over package defaults.

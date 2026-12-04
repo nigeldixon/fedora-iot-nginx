@@ -8,7 +8,8 @@ of [ublue-os/image-template](https://github.com/ublue-os/image-template).
 
 - Base: `quay.io/fedora/fedora-iot:45` (Fedora IoT bootc image, arm64)
 - `nginx`, enabled at boot
-- `firewalld`, enabled at boot with HTTP allowed in the `public` zone
+- `certbot` with the nginx plugin, plus automatic renewal
+- `firewalld`, enabled at boot with HTTP and HTTPS allowed in the `public` zone
 - `bootc-fetch-apply-updates.timer`, enabled with a 04:00 maintenance window
 - A placeholder site at `/usr/share/nginx/html/index.html`
 - A simple health endpoint at `/usr/share/nginx/html/healthz`
@@ -134,6 +135,33 @@ sudo systemctl disable --now bootc-fetch-apply-updates.timer
 The reboot briefly interrupts nginx. If that is not acceptable, disable the
 timer and upgrade manually during a maintenance window.
 
+## TLS with Let's Encrypt
+
+`certbot` and the nginx plugin are installed, and `certbot-renew.timer` is
+enabled. Point a DNS name at the Pi, make sure ports 80 and 443 reach it, then
+issue a certificate:
+
+```bash
+sudo certbot --nginx -d web.example.com \
+  --agree-tos -m you@example.com --redirect
+```
+
+`--redirect` adds an HTTP-to-HTTPS redirect. Drop it if you need plain HTTP to
+keep working, and skip it if an HTTP health check must stay unredirected.
+Certbot modifies `/etc/nginx/nginx.conf` and stores certificates under
+`/etc/letsencrypt`; both live on persistent filesystems, so they survive image
+updates.
+
+Renewal runs twice daily with jitter. Verify it works without waiting for expiry:
+
+```bash
+sudo certbot renew --dry-run
+systemctl list-timers certbot-renew.timer
+```
+
+The renewal service uses the nginx plugin's installer, so nginx is reloaded after
+a certificate is renewed. The firewall already allows both HTTP and HTTPS.
+
 ### Image signatures
 
 Images are signed with cosign. The public key is committed as `cosign.pub`:
@@ -193,8 +221,9 @@ package defaults. Any additional files under `system_files/` are copied to `/`.
 Useful paths:
 
 - `/usr/share/nginx/html/` – static document root
-- `/etc/nginx/nginx.conf` – Fedora's default nginx configuration
+- `/etc/nginx/nginx.conf` – Fedora's default nginx configuration, edited by Certbot
 - `/etc/nginx/conf.d/` – additional server blocks (drop files in `system_files/etc/nginx/conf.d/`)
+- `/etc/letsencrypt/` – Certbot certificates, keys, and renewal configuration
 
 To install more packages or change services, edit `build_files/build.sh`. Use
 `systemctl enable <unit>` rather than starting services during the build.
