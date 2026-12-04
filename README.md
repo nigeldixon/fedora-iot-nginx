@@ -6,9 +6,10 @@ of [ublue-os/image-template](https://github.com/ublue-os/image-template).
 
 ## What is in the image
 
-- Base: `quay.io/fedora/fedora-iot:44` (Fedora IoT bootc image, arm64)
+- Base: `quay.io/fedora/fedora-iot:45` (Fedora IoT bootc image, arm64)
 - `nginx`, enabled at boot
 - `firewalld`, enabled at boot with HTTP allowed in the `public` zone
+- `bootc-fetch-apply-updates.timer`, enabled with a 04:00 maintenance window
 - A placeholder site at `/usr/share/nginx/html/index.html`
 - A simple health endpoint at `/usr/share/nginx/html/healthz`
 
@@ -20,14 +21,18 @@ The published image is `ghcr.io/nigeldixon/fedora-iot-nginx:latest`, built for
 The easiest path is to start from Fedora IoT's official aarch64 image, which
 already contains the Raspberry Pi firmware and U-Boot, then switch to this image.
 
-1. Download the Fedora IoT aarch64 raw image from
-   <https://fedoraproject.org/iot/download/> and write it to the SD card with
-   `arm-image-installer`:
+1. Download the Fedora IoT 45 aarch64 raw image and write it to the SD card or
+   USB drive with `arm-image-installer`. The current image is
+   `Fedora-IoT-raw-45-20261031.0.aarch64.raw.xz`:
 
    ```bash
+   curl -LO https://dl.fedoraproject.org/pub/alt/iot/45/IoT/aarch64/images/Fedora-IoT-raw-45-20261031.0.aarch64.raw.xz
+   sha256sum Fedora-IoT-raw-45-20261031.0.aarch64.raw.xz
+   # e34f4a6741e256420a91e31fa9f9fdda04b054cbb2574425eddf5faf20082d67
+
    sudo dnf install arm-image-installer
    sudo arm-image-installer \
-     --image=Fedora-IoT-44-*.aarch64.raw.xz \
+     --image=Fedora-IoT-raw-45-20261031.0.aarch64.raw.xz \
      --media=/dev/sdX \
      --target=rpi4 \
      --resizefs \
@@ -35,8 +40,22 @@ already contains the Raspberry Pi firmware and U-Boot, then switch to this image
      -y
    ```
 
-   Use the target that matches your board (`rpi4`, `rpi5`, ...); run
-   `arm-image-installer --help` or `--supported-boards` for the list.
+   Use `--target=rpi4` for a Pi 4 (the installer also supports `rpi3` and
+   `rpi02w`). There is no `rpi5` target; for a Pi 5 use `--target=none` and pass
+   the firmware's CMA arguments:
+
+   ```bash
+   sudo arm-image-installer \
+     --image=Fedora-IoT-raw-45-20261031.0.aarch64.raw.xz \
+     --media=/dev/sdX \
+     --target=none \
+     --args="cma=256M@0M-1024M" \
+     --resizefs \
+     --addkey="$HOME/.ssh/id_ed25519.pub" \
+     -y
+   ```
+
+   Run `arm-image-installer --supported` for the full board list.
 
 2. Boot the Pi and verify the installed system:
 
@@ -69,9 +88,51 @@ already contains the Raspberry Pi firmware and U-Boot, then switch to this image
    HTTP is open in the firewall, so `http://<pi-address>/` should also work from
    another machine on the network.
 
-Stay on the same Fedora release as the installed system. The Raspberry Pi
-firmware lives on the boot partition and is not replaced by a normal bootc
-switch, so avoid jumping releases until you have tested the firmware path.
+The raw image and this container image are both Fedora IoT 45. The Raspberry Pi
+firmware and U-Boot live on the boot partition and are not replaced by a normal
+`bootc switch`, so stay on 45 for the life of this install. Moving to Fedora 46
+later means reflashing a fresh raw image and switching the new install to this
+container.
+
+### Upgrading an existing Fedora IoT 44 install
+
+You can switch an existing 44 install to this 45-based image in place:
+
+```bash
+sudo bootc switch ghcr.io/nigeldixon/fedora-iot-nginx:latest
+sudo reboot
+```
+
+`bootc` replaces `/usr` (kernel, modules, firmware packages, nginx) and deploys
+the 45 kernel/initramfs into `/boot`; `/etc` and `/var` are preserved, and the
+old deployment remains available for rollback. The Pi's boot firmware and U-Boot
+on the FAT partition stay at 44, which normally still boots the 45 kernel on a Pi
+4. If the board does not boot, reflash the Fedora IoT 45 raw image above.
+
+## Automatic updates
+
+The image enables `bootc-fetch-apply-updates.timer`. The Pi checks for a new
+container image daily and applies it in a maintenance window: 04:00 local time
+with up to 30 minutes of jitter. When an update exists, `bootc upgrade --apply`
+stages it and reboots the Pi.
+
+Check the state with:
+
+```bash
+systemctl list-timers bootc-fetch-apply-updates.timer
+sudo bootc status
+sudo bootc upgrade --check
+```
+
+To apply an update immediately, or to disable automatic updates:
+
+```bash
+sudo bootc upgrade --apply
+sudo systemctl disable --now bootc-fetch-apply-updates.timer
+```
+
+The reboot briefly interrupts nginx. If that is not acceptable, disable the
+timer and upgrade manually during a maintenance window.
 
 ### Image signatures
 
@@ -174,11 +235,13 @@ flashing. That is a separate, hardware-tested workflow.
 Change the `FROM` line in `Containerfile`:
 
 ```dockerfile
-FROM quay.io/fedora/fedora-iot:44
+FROM quay.io/fedora/fedora-iot:45
 ```
 
-The daily scheduled workflow rebuilds the image so it picks up base image and
-package updates. Renovate is configured to keep GitHub Actions up to date.
+The daily scheduled workflow runs at 12:30 UTC, after Fedora publishes new
+images, and the build uses `--pull=newer`, so the base digest and the
+`nginx`/`firewalld` package versions are refreshed. Dependabot is configured to
+keep GitHub Actions up to date.
 
 ## Linting and formatting
 

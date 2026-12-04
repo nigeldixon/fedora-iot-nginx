@@ -4,7 +4,7 @@ COPY build_files /
 COPY system_files /system_files
 
 # Base Image
-FROM quay.io/fedora/fedora-iot:44
+FROM quay.io/fedora/fedora-iot:45
 
 ### MODIFICATIONS
 ## The build script installs nginx, enables the services, and copies system_files/ into /

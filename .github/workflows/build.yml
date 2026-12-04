@@ -5,7 +5,7 @@ on:
     branches:
       - main
   schedule:
-    - cron: '05 10 * * *'  # 10:05am UTC everyday
+    - cron: '30 12 * * *'  # 12:30pm UTC daily, after Fedora publishes new images
   push:
     branches:
       - main
