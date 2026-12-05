@@ -1,10 +1,14 @@
+# Global build argument, available to all FROM instructions below.
+# Set it to localhost/fedora-iot-base:latest to test a local base build.
+ARG BASE_IMAGE=ghcr.io/nigeldixon/fedora-iot-base:latest
+
 # Allow build scripts to be referenced without being copied into the final image
 FROM scratch AS ctx
 COPY build_files /
 COPY system_files /system_files
 
 # Base Image
-FROM quay.io/fedora/fedora-iot:45
+FROM ${BASE_IMAGE}
 
 ### MODIFICATIONS
 ## The build script installs nginx, enables the services, and copies system_files/ into /

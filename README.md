@@ -6,16 +6,23 @@ of [ublue-os/image-template](https://github.com/ublue-os/image-template).
 
 ## What is in the image
 
-- Base: `quay.io/fedora/fedora-iot:45` (Fedora IoT bootc image, arm64)
+- Base: `ghcr.io/nigeldixon/fedora-iot-base:latest` (Fedora IoT 45 plus the
+  shared toolset and update policy, arm64)
 - `nginx`, enabled at boot
 - `certbot` with the nginx plugin, plus automatic renewal
-- `firewalld`, enabled at boot with HTTP and HTTPS allowed in the `public` zone
-- `bootc-fetch-apply-updates.timer`, enabled with a 04:00 maintenance window
+- HTTP and HTTPS allowed in the `public` firewalld zone
 - A placeholder site at `/usr/share/nginx/html/index.html`
 - A simple health endpoint at `/usr/share/nginx/html/healthz`
 
+`firewalld` and `bootc-fetch-apply-updates.timer` (with its 04:00 maintenance
+window) come from the base image and are not re-enabled here.
+
 The published image is `ghcr.io/nigeldixon/fedora-iot-nginx:latest`, built for
 `linux/arm64` by GitHub Actions.
+
+> **Opinionated build.** The package selection and defaults come from the
+> owner's own preferred toolset and may change over time. This is not a generic
+> Fedora IoT appliance image.
 
 ## Deploying to a Raspberry Pi
 
@@ -193,12 +200,19 @@ Requirements: `podman`, `just`, and `jq`.
 just build
 ```
 
-On an x86_64 machine this produces an amd64 image, which is useful for testing
-the Containerfile but cannot boot the Pi. To build the arm64 image locally on an
-x86_64 host (requires `qemu-user-static`/binfmt):
+`just build` uses the arm64 base from `image.env`. On an x86_64 host, either
+enable `qemu-user-static`/binfmt emulation or build from a locally built amd64
+base:
 
 ```bash
-podman build --arch arm64 --tag fedora-iot-nginx:latest .
+BASE_IMAGE=localhost/fedora-iot-base:latest just build
+```
+
+To build the arm64 image locally on an x86_64 host (requires binfmt):
+
+```bash
+podman build --arch arm64 --build-arg BASE_IMAGE=ghcr.io/nigeldixon/fedora-iot-base:latest \
+  --tag fedora-iot-nginx:latest .
 ```
 
 CI builds natively on an arm64 runner, so the published `latest` is arm64.
@@ -231,8 +245,12 @@ To install more packages or change services, edit `build_files/build.sh`. Use
 ## Publishing
 
 The `Build container image` workflow runs on every push to `main`, on a daily
-schedule, and on pull requests (build-only). On `main` it pushes
+schedule at 12:30 UTC, and on pull requests (build-only). On `main` it pushes
 `ghcr.io/nigeldixon/fedora-iot-nginx` with the `latest` and date/SHA tags.
+
+This image and `fedora-iot-base` both build on daily schedules. There is no
+cross-repository ordering, so this image may trail a new base by a day or two;
+the next daily run picks it up. That drift is accepted.
 
 ### Image signing
 
@@ -261,16 +279,21 @@ flashing. That is a separate, hardware-tested workflow.
 
 ## Updating the base image
 
-Change the `FROM` line in `Containerfile`:
+This image builds `FROM ghcr.io/nigeldixon/fedora-iot-base:latest`. The base is
+set in `image.env` as `BASE_IMAGE` and passed to the Containerfile as a build
+argument, so the shared toolset and update policy are updated in the base
+repository rather than here.
 
-```dockerfile
-FROM quay.io/fedora/fedora-iot:45
+The base publishes daily at 12:30 UTC, and this image builds on its own daily
+schedule, so it may be a day or two behind the base. That drift is accepted.
+
+To build against a locally built base:
+
+```bash
+BASE_IMAGE=localhost/fedora-iot-base:latest just build
 ```
 
-The daily scheduled workflow runs at 12:30 UTC, after Fedora publishes new
-images, and the build uses `--pull=newer`, so the base digest and the
-`nginx`/`firewalld` package versions are refreshed. Dependabot is configured to
-keep GitHub Actions up to date.
+Dependabot is configured to keep GitHub Actions up to date.
 
 ## Linting and formatting
 
