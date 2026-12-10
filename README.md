@@ -9,6 +9,10 @@ of [ublue-os/image-template](https://github.com/ublue-os/image-template).
 - Base: `ghcr.io/nigeldixon/fedora-iot-base:latest` (Fedora IoT 45 plus the
   shared toolset and update policy, arm64)
 - `nginx`, enabled at boot
+- `nginx-selinux-connect.service`: turns on `httpd_can_network_connect` before
+  nginx starts, so the proxy can reach backends on non-HTTP ports. Without it
+  every upstream connection fails with `EACCES` even though the host itself can
+  reach the backend
 - `certbot` with the nginx plugin, plus automatic renewal
 - HTTP and HTTPS allowed in the `public` firewalld zone
 - A placeholder site at `/usr/share/nginx/html/index.html`

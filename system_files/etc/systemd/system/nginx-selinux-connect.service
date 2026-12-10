@@ -1,0 +1,19 @@
+[Unit]
+Description=Allow nginx to reach upstream servers (SELinux boolean)
+Documentation=man:httpd_selinux(8)
+ConditionSecurity=selinux
+After=local-fs.target
+Before=nginx.service
+
+[Service]
+Type=oneshot
+# A reverse proxy reaches its backends on whatever ports they use, which are
+# not labelled http_port_t. Without this boolean every upstream connection
+# fails with EACCES ("Permission denied") even though the host itself can reach
+# the backend. Runtime-only on purpose: the unit runs on every boot, so no
+# persistent state is written to /etc.
+ExecStart=/usr/sbin/setsebool httpd_can_network_connect on
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
