@@ -26,6 +26,10 @@ rm -f /var/lib/logrotate/logrotate.status
 ## in system_files/ exists when systemctl looks for it.
 cp -avf /ctx/system_files/. /
 
+### Permissions
+## certbot only runs renewal hooks that are executable.
+chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/10-reload-nginx
+
 ### Enable services
 ## firewalld and the bootc update timer (with its 04:00 maintenance window) are
 ## enabled by fedora-iot-base.

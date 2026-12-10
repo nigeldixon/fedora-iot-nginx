@@ -14,6 +14,14 @@ of [ublue-os/image-template](https://github.com/ublue-os/image-template).
   every upstream connection fails with `EACCES` even though the host itself can
   reach the backend
 - `certbot` with the nginx plugin, plus automatic renewal
+- `etc/letsencrypt/renewal-hooks/deploy/10-reload-nginx`: reload nginx after
+  any certificate is renewed or deployed, including DNS-01/webroot certs that
+  the nginx plugin does not manage itself
+- proxy snippets every derived image would otherwise have to copy:
+  - `etc/nginx/snippets/hide-headers.conf`: strips common backend banners
+  - `etc/nginx/snippets/lan-only.conf`: deny-by-default placeholder for vhosts
+    that must not be reachable through a public proxy; replace it on the host
+    with your real LAN/tailnet ranges
 - HTTP and HTTPS allowed in the `public` firewalld zone
 - A placeholder site at `/usr/share/nginx/html/index.html`
 - A simple health endpoint at `/usr/share/nginx/html/healthz`

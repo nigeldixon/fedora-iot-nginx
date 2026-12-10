@@ -1,0 +1,4 @@
+#!/bin/sh
+# Reload nginx after a certificate is renewed or deployed.
+set -e
+/usr/bin/systemctl reload nginx.service
